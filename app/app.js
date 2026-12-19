@@ -511,14 +511,15 @@
     if (!document.body.classList.contains('fs')) return;
     const row = document.querySelector('.panel.is-active .seg-row');
     if (!row) return;
-    row.style.fontSize = '';
-    const availW = window.innerWidth * 0.94;
-    const availH = window.innerHeight * 0.88;
-    const w = row.scrollWidth, h = row.scrollHeight;
-    if (!w || !h) return;
-    const cur = parseFloat(getComputedStyle(row).fontSize) || 100;
-    const scale = Math.min(availW / w, availH / h);
-    if (scale > 0 && isFinite(scale)) row.style.fontSize = (cur * scale).toFixed(1) + 'px';
+    let k = 0;
+    Array.from(row.children).forEach((svg) => {
+      k += (svg.classList.contains('colon') || svg.classList.contains('dotsep')) ? 0.236 : 0.545;
+    });
+    if (!k) return;
+    const availW = window.innerWidth * 0.93;
+    const availH = window.innerHeight * 0.84;
+    const size = Math.min(availW / k, availH);
+    if (size > 0 && isFinite(size)) row.style.fontSize = size.toFixed(1) + 'px';
   }
 
   function toggleFullscreen() {
@@ -526,8 +527,9 @@
     document.body.classList.toggle('fs', on);
     const ex = $('exitFs'); if (ex) ex.hidden = !on;
     if (on && window.desktop) window.desktop.hideMenu();
-    setTimeout(fitFullscreen, 60);
-    if (on) { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); }
+    setTimeout(fitFullscreen, 120);
+    if (window.desktop && window.desktop.setFullscreen) window.desktop.setFullscreen(on);
+    else if (on) { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); }
     else if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
     renderAll();
   }

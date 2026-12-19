@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, ipcMain, screen, shell, dialog } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, screen, shell, dialog, session } = require('electron');
 const path = require('path');
 
 let mainWindow = null;
@@ -30,7 +30,10 @@ function createMainWindow() {
   mainWindow.setMenuBarVisibility(false);
   const query = process.env.ST_FS ? { fs: '1' } : undefined;
   mainWindow.loadFile(path.join(__dirname, 'app', 'index.html'), query ? { query } : undefined);
-  mainWindow.once('ready-to-show', () => mainWindow.show());
+  mainWindow.once('ready-to-show', () => {
+    if (process.env.ST_FS) { const b = screen.getPrimaryDisplay().bounds; mainWindow.setBounds(b); }
+    mainWindow.show();
+  });
   mainWindow.on('closed', () => { mainWindow = null; });
   // keep the app alive in the tray instead of quitting
   mainWindow.on('close', (e) => {
@@ -157,7 +160,8 @@ if (!gotLock) {
   app.quit();
 } else {
   app.on('second-instance', () => openMain());
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
+    try { await session.defaultSession.clearCache(); } catch (e) {}
     createMainWindow();
     createTray();
     createQuickMenu();
@@ -170,6 +174,7 @@ if (!gotLock) {
 
 /* ---------------- ipc ---------------- */
 ipcMain.on('open-mode', (_e, mode) => openMain(mode));
+ipcMain.on('set-fullscreen', (_e, on) => { if (mainWindow) mainWindow.setFullScreen(!!on); });
 ipcMain.on('hide-menu', () => { if (menuWindow) menuWindow.hide(); });
 ipcMain.on('show-menu', () => showQuickMenu());
 ipcMain.on('quit-app', () => { app.isQuitting = true; app.quit(); });
