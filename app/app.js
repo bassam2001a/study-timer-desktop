@@ -490,7 +490,10 @@
   }
 
   /* ---------------- render ---------------- */
-  function renderAll() { renderTimer(); renderSW(); renderLaps(); renderAlarms(); renderMini(); renderTitle(); }
+  function renderAll() {
+    renderTimer(); renderSW(); renderLaps(); renderAlarms(); renderMini(); renderTitle();
+    if (document.body.classList.contains('fs')) fitFullscreen();
+  }
 
   /* ---------------- loop ---------------- */
   function tick() {
@@ -504,10 +507,26 @@
     renderTitle();
   }
 
+  function fitFullscreen() {
+    if (!document.body.classList.contains('fs')) return;
+    const row = document.querySelector('.panel.is-active .seg-row');
+    if (!row) return;
+    row.style.fontSize = '';
+    const availW = window.innerWidth * 0.94;
+    const availH = window.innerHeight * 0.88;
+    const w = row.scrollWidth, h = row.scrollHeight;
+    if (!w || !h) return;
+    const cur = parseFloat(getComputedStyle(row).fontSize) || 100;
+    const scale = Math.min(availW / w, availH / h);
+    if (scale > 0 && isFinite(scale)) row.style.fontSize = (cur * scale).toFixed(1) + 'px';
+  }
+
   function toggleFullscreen() {
     const on = !document.body.classList.contains('fs');
     document.body.classList.toggle('fs', on);
     const ex = $('exitFs'); if (ex) ex.hidden = !on;
+    if (on && window.desktop) window.desktop.hideMenu();
+    setTimeout(fitFullscreen, 60);
     if (on) { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); }
     else if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
     renderAll();
@@ -635,6 +654,8 @@
 
     renderAll();
     syncTimeInputs();
+    window.addEventListener('resize', fitFullscreen);
+    if (new URLSearchParams(location.search).has('fs')) setTimeout(toggleFullscreen, 300);
     setInterval(tick, 200);
 
     // PWA

@@ -28,7 +28,8 @@ function createMainWindow() {
     }
   });
   mainWindow.setMenuBarVisibility(false);
-  mainWindow.loadFile(path.join(__dirname, 'app', 'index.html'));
+  const query = process.env.ST_FS ? { fs: '1' } : undefined;
+  mainWindow.loadFile(path.join(__dirname, 'app', 'index.html'), query ? { query } : undefined);
   mainWindow.once('ready-to-show', () => mainWindow.show());
   mainWindow.on('closed', () => { mainWindow = null; });
   // keep the app alive in the tray instead of quitting
@@ -72,6 +73,7 @@ function createQuickMenu() {
 }
 
 function showQuickMenu() {
+  if (mainWindow && mainWindow.isFullScreen()) return;
   if (!menuWindow) createQuickMenu();
   const { workArea } = screen.getPrimaryDisplay();
   menuWindow.setBounds({
