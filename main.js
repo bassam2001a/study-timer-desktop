@@ -71,7 +71,7 @@ function createQuickMenu() {
       nodeIntegration: false
     }
   });
-  menuWindow.loadFile(path.join(__dirname, 'menu.html'));
+  menuWindow.loadFile(path.join(__dirname, 'menu.html'), { query: { v: app.getVersion() } });
   menuWindow.once('ready-to-show', () => menuWindow.show());
 }
 
@@ -89,6 +89,24 @@ function showQuickMenu() {
   menuWindow.focus();
 }
 
+function showAbout() {
+  const detail = [
+    'Version ' + app.getVersion(),
+    'Timer, stopwatch and alarm.',
+    '',
+    'Updates: https://bassam2001a.github.io/study-timer/updates/'
+  ].join('\n');
+  dialog.showMessageBox({
+    type: 'info',
+    title: 'About Study Timer',
+    message: 'Study Timer ' + app.getVersion(),
+    detail,
+    buttons: ['Check for updates', 'Close'],
+    defaultId: 0,
+    cancelId: 1
+  }).then((r) => { if (r.response === 0) checkForUpdates(true); });
+}
+
 function trayMenuTemplate() {
   return [
     { label: 'Timer', click: () => openMain('timer') },
@@ -97,6 +115,7 @@ function trayMenuTemplate() {
     { type: 'separator' },
     { label: 'Show quick menu', click: () => showQuickMenu() },
     { label: 'Check for updates', click: () => checkForUpdates(true) },
+    { label: 'About Study Timer ' + app.getVersion(), click: () => showAbout() },
     { type: 'separator' },
     { label: 'Quit', click: () => { app.isQuitting = true; app.quit(); } }
   ];

@@ -28,6 +28,7 @@
   .item:hover { background: rgba(220,228,236,.08); border-color: rgba(220,228,236,.14); }
   .item svg { width: 17px; height: 17px; flex: none; color: #c8d1da; }
   .item .sub { margin-left: auto; font-size: 11px; color: #7d766c; }
+  .ver { float: right; color: #7d766c; letter-spacing: .3px; text-transform: none; font-weight: 600; }
   .sep { height: 1px; background: rgba(255,255,255,.08); margin: 6px 8px; }
   .foot { margin-top: auto; display: flex; gap: 2px; }
   .foot .item { font-size: 12.5px; color: #a9a29a; padding: 8px 12px; }
@@ -35,7 +36,7 @@
 </head>
 <body>
   <div class="panel">
-    <div class="title">Study Timer</div>
+    <div class="title">Study Timer <span class="ver" id="ver"></span></div>
 
     <button class="item" data-mode="timer">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -81,6 +82,8 @@
   </div>
 
 <script>
+  const v = new URLSearchParams(location.search).get('v');
+  if (v) document.getElementById('ver').textContent = 'v' + v;
   const send = (mode) => { window.desktop.openMode(mode); };
   document.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => send(b.dataset.mode)));
   document.getElementById('updates').addEventListener('click', () => { window.desktop.checkUpdates(); window.desktop.hideMenu(); });
