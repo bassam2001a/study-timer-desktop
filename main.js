@@ -1,0 +1,176 @@
+const { app, BrowserWindow, Tray, Menu, ipcMain, screen, shell, dialog } = require('electron');
+const path = require('path');
+
+let mainWindow = null;
+let menuWindow = null;
+let tray = null;
+let updater = null;
+let updateState = { status: 'idle', version: null, message: '' };
+
+const MENU_W = 268;
+const MENU_H = 250;
+
+function createMainWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1120,
+    height: 820,
+    minWidth: 480,
+    minHeight: 520,
+    backgroundColor: '#0b0a09',
+    show: false,
+    autoHideMenuBar: true,
+    title: 'Study Timer',
+    icon: path.join(__dirname, 'app', 'icons', 'icon-512.png'),
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+  mainWindow.setMenuBarVisibility(false);
+  mainWindow.loadFile(path.join(__dirname, 'app', 'index.html'));
+  mainWindow.once('ready-to-show', () => mainWindow.show());
+  mainWindow.on('closed', () => { mainWindow = null; });
+  // keep the app alive in the tray instead of quitting
+  mainWindow.on('close', (e) => {
+    if (!app.isQuitting) { e.preventDefault(); mainWindow.hide(); }
+  });
+}
+
+function openMain(mode) {
+  if (!mainWindow) createMainWindow();
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+  if (mode) mainWindow.webContents.send('switch-mode', mode);
+  if (menuWindow && menuWindow.isVisible()) menuWindow.hide();
+}
+
+function createQuickMenu() {
+  const { workArea } = screen.getPrimaryDisplay();
+  menuWindow = new BrowserWindow({
+    width: MENU_W,
+    height: MENU_H,
+    x: workArea.x + workArea.width - MENU_W - 16,
+    y: workArea.y + workArea.height - MENU_H - 16,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    movable: true,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    show: false,
+    hasShadow: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+  menuWindow.loadFile(path.join(__dirname, 'menu.html'));
+  menuWindow.once('ready-to-show', () => menuWindow.show());
+}
+
+function showQuickMenu() {
+  if (!menuWindow) createQuickMenu();
+  const { workArea } = screen.getPrimaryDisplay();
+  menuWindow.setBounds({
+    x: workArea.x + workArea.width - MENU_W - 16,
+    y: workArea.y + workArea.height - MENU_H - 16,
+    width: MENU_W,
+    height: MENU_H
+  });
+  menuWindow.show();
+  menuWindow.focus();
+}
+
+function trayMenuTemplate() {
+  return [
+    { label: 'Timer', click: () => openMain('timer') },
+    { label: 'Stopwatch', click: () => openMain('stopwatch') },
+    { label: 'Alarm', click: () => openMain('alarm') },
+    { type: 'separator' },
+    { label: 'Show quick menu', click: () => showQuickMenu() },
+    { label: 'Check for updates', click: () => checkForUpdates(true) },
+    { type: 'separator' },
+    { label: 'Quit', click: () => { app.isQuitting = true; app.quit(); } }
+  ];
+}
+
+function createTray() {
+  tray = new Tray(path.join(__dirname, 'app', 'icons', 'tray.png'));
+  tray.setToolTip('Study Timer');
+  tray.setContextMenu(Menu.buildFromTemplate(trayMenuTemplate()));
+  tray.on('click', () => showQuickMenu());
+}
+
+function initUpdater() {
+  try {
+    updater = require('electron-updater').autoUpdater;
+    updater.autoDownload = true;
+    updater.autoInstallOnAppQuit = true;
+    updater.on('checking-for-update', () => setUpdate({ status: 'checking', message: 'Checking for updates…' }));
+    updater.on('update-available', (info) => setUpdate({ status: 'available', version: info.version, message: `Version ${info.version} found — downloading…` }));
+    updater.on('update-not-available', () => setUpdate({ status: 'current', message: 'You are on the latest version.' }));
+    updater.on('download-progress', (p) => setUpdate({ status: 'downloading', message: `Downloading… ${Math.round(p.percent)}%` }));
+    updater.on('update-downloaded', (info) => {
+      setUpdate({ status: 'ready', version: info.version, message: `Version ${info.version} is ready to install.` });
+      const choice = dialog.showMessageBoxSync({
+        type: 'info',
+        buttons: ['Restart now', 'Later'],
+        defaultId: 0,
+        cancelId: 1,
+        title: 'Update ready',
+        message: `Study Timer ${info.version} has been downloaded.`,
+        detail: 'Restart the app to finish installing the update.'
+      });
+      if (choice === 0) { app.isQuitting = true; updater.quitAndInstall(); }
+    });
+    updater.on('error', (err) => setUpdate({ status: 'error', message: 'Update check failed: ' + (err && err.message ? err.message : 'unknown error') }));
+  } catch (e) {
+    updater = null;
+  }
+}
+
+function setUpdate(patch) {
+  updateState = Object.assign({}, updateState, patch);
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('update-status', updateState);
+}
+
+function checkForUpdates(manual) {
+  if (!updater) {
+    if (manual) dialog.showMessageBox({ type: 'info', message: 'Updates are not available in this build.' });
+    return;
+  }
+  if (manual) setUpdate({ status: 'checking', message: 'Checking for updates…' });
+  updater.checkForUpdates().catch((err) => {
+    setUpdate({ status: 'error', message: 'Update check failed: ' + (err && err.message ? err.message : 'unknown error') });
+  });
+}
+
+app.isQuitting = false;
+
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => openMain());
+  app.whenReady().then(() => {
+    createMainWindow();
+    createTray();
+    createQuickMenu();
+    initUpdater();
+    setTimeout(() => { showQuickMenu(); checkForUpdates(false); }, 1200);
+  });
+  app.on('window-all-closed', (e) => { /* stay in tray */ });
+  app.on('before-quit', () => { app.isQuitting = true; });
+}
+
+/* ---------------- ipc ---------------- */
+ipcMain.on('open-mode', (_e, mode) => openMain(mode));
+ipcMain.on('hide-menu', () => { if (menuWindow) menuWindow.hide(); });
+ipcMain.on('show-menu', () => showQuickMenu());
+ipcMain.on('quit-app', () => { app.isQuitting = true; app.quit(); });
+ipcMain.on('check-updates', () => checkForUpdates(true));
+ipcMain.handle('get-update-state', () => updateState);
+ipcMain.on('open-external', (_e, url) => shell.openExternal(url));
