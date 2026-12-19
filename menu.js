@@ -151,7 +151,6 @@
       st.timer.running = true;
       st.mode = 'timer';
       renderTabs();
-      window.desktop.showMain();
       ctx();
     }
     save(); renderButtons(); renderReadout(); push();
@@ -175,7 +174,6 @@
       st.sw.running = true;
       st.mode = 'stopwatch';
       renderTabs();
-      window.desktop.showMain();
     }
     save(); renderButtons(); renderReadout(); push();
   }
@@ -243,7 +241,7 @@
     save(); renderAlarms(); push();
   });
   $('stopBtn').addEventListener('click', () => { stopRing(); renderButtons(); });
-  $('fsBtn').addEventListener('click', () => { window.desktop.showMain(); window.desktop.setFullscreen(true); });
+  $('fsBtn').addEventListener('click', () => window.desktop.showFullscreen());
   $('updBtn').addEventListener('click', () => window.desktop.checkUpdates());
   $('showBig').addEventListener('click', () => window.desktop.showMain());
   $('hideMenu').addEventListener('click', () => window.desktop.hideMenu());

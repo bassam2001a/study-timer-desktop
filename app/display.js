@@ -61,6 +61,10 @@
   });
 
   window.desktop.onState(render);
+  window.desktop.onFsState((on) => {
+    exitFs.hidden = !on;
+    document.body.classList.toggle('fs', !!on);
+  });
   window.desktop.requestState();
 
   // fall back to a static display if the panel is closed

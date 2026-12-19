@@ -51,6 +51,8 @@ function createMainWindow() {
   mainWindow.webContents.on('did-finish-load', () => {
     if (!mainWindow.isDestroyed()) mainWindow.webContents.send('display-state', lastDisplayState);
   });
+  mainWindow.on('enter-full-screen', () => mainWindow.webContents.send('fs-state', true));
+  mainWindow.on('leave-full-screen', () => mainWindow.webContents.send('fs-state', false));
   mainWindow.once('ready-to-show', () => {
     if (process.env.ST_FS) { const b = screen.getPrimaryDisplay().bounds; mainWindow.setBounds(b); }
     mainWindow.show();
@@ -96,7 +98,8 @@ function createQuickMenu() {
       webSecurity: true,
       allowRunningInsecureContent: false,
       experimentalFeatures: false,
-      spellcheck: false
+      spellcheck: false,
+      backgroundThrottling: false
     }
   });
   hardenWindow(menuWindow);
@@ -138,9 +141,8 @@ function showAbout() {
 
 function setMode(mode) {
   if (!menuWindow) createQuickMenu();
-  openMain();
-  menuWindow.webContents.send('set-mode', mode);
   showQuickMenu();
+  menuWindow.webContents.send('set-mode', mode);
 }
 
 function trayMenuTemplate() {
@@ -149,7 +151,8 @@ function trayMenuTemplate() {
     { label: 'Stopwatch', click: () => setMode('stopwatch') },
     { label: 'Alarm', click: () => setMode('alarm') },
     { type: 'separator' },
-    { label: 'Show quick menu', click: () => showQuickMenu() },
+    { label: 'Show control panel', click: () => showQuickMenu() },
+    { label: 'Show display window', click: () => openMain() },
     { label: 'Check for updates', click: () => checkForUpdates(true) },
     { label: 'About Study Timer ' + app.getVersion(), click: () => showAbout() },
     { type: 'separator' },
@@ -229,10 +232,10 @@ if (!gotLock) {
       wc.on('will-navigate', (e) => e.preventDefault());
       wc.setWindowOpenHandler(() => ({ action: 'deny' }));
     });
-    createMainWindow();
     createTray();
     createQuickMenu();
     initUpdater();
+    // the big display window is optional: it opens only when asked for
     setTimeout(() => { showQuickMenu(); checkForUpdates(false); }, 1200);
   });
   app.on('window-all-closed', (e) => { /* stay in tray */ });
@@ -249,6 +252,12 @@ ipcMain.on('request-state', () => {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('display-state', lastDisplayState);
 });
 ipcMain.on('show-main', () => openMain());
+ipcMain.on('show-fullscreen', () => {
+  openMain();
+  if (!mainWindow) return;
+  if (mainWindow.webContents.isLoading()) mainWindow.webContents.once('did-finish-load', () => mainWindow.setFullScreen(true));
+  else mainWindow.setFullScreen(true);
+});
 ipcMain.on('set-fullscreen', (_e, on) => { if (mainWindow) mainWindow.setFullScreen(!!on); });
 ipcMain.on('hide-menu', () => { if (menuWindow) menuWindow.hide(); });
 ipcMain.on('resize-menu', (_e, height) => {

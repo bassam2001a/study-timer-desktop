@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('desktop', {
   onState: (cb) => ipcRenderer.on('display-state', (_e, s) => cb(s)),
   // window / app actions
   showMain: () => ipcRenderer.send('show-main'),
+  showFullscreen: () => ipcRenderer.send('show-fullscreen'),
+  onFsState: (cb) => ipcRenderer.on('fs-state', (_e, on) => cb(on)),
   openMode: (mode) => ipcRenderer.send('open-mode', mode),
   hideMenu: () => ipcRenderer.send('hide-menu'),
   resizeMenu: (height) => ipcRenderer.send('resize-menu', height),
