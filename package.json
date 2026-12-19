@@ -1,7 +1,7 @@
 {
   "name": "study-timer",
-  "version": "1.0.2",
-  "description": "Study Timer — timer, stopwatch and alarm for the desktop",
+  "version": "1.0.3",
+  "description": "Study Timer \u2014 timer, stopwatch and alarm for the desktop",
   "main": "main.js",
   "author": "Bassam Waleed",
   "license": "MIT",
@@ -10,19 +10,36 @@
     "dist": "electron-builder --win nsis"
   },
   "devDependencies": {
-    "electron": "^33.2.0",
-    "electron-builder": "^25.1.8"
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
   },
   "dependencies": {
-    "electron-updater": "^6.3.9"
+    "electron-updater": "^6.8.11"
   },
   "build": {
     "appId": "com.bassam.studytimer",
     "productName": "Study Timer",
-    "directories": { "output": "dist", "buildResources": "build" },
-    "files": ["main.js", "preload.js", "menu.html", "app/**/*"],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "menu.html",
+      "menu.css",
+      "menu.js",
+      "app/**/*"
+    ],
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "icon": "build/icon.ico",
       "signAndEditExecutable": false
     },
@@ -38,7 +55,13 @@
       "artifactName": "Study-Timer-Setup-${version}.${ext}"
     },
     "publish": [
-      { "provider": "generic", "url": "https://bassam2001a.github.io/study-timer/updates/" }
+      {
+        "provider": "generic",
+        "url": "https://bassam2001a.github.io/study-timer/updates/"
+      }
     ]
+  },
+  "overrides": {
+    "semver": "^7.8.6"
   }
 }

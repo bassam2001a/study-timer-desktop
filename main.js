@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, ipcMain, screen, shell, dialog, session } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, screen, dialog, session } = require('electron');
 const path = require('path');
 
 let mainWindow = null;
@@ -9,6 +9,15 @@ let updateState = { status: 'idle', version: null, message: '' };
 
 const MENU_W = 268;
 const MENU_H = 250;
+
+// Every window: no remote navigation, no pop-ups, no webviews, no new windows.
+function hardenWindow(win) {
+  const wc = win.webContents;
+  wc.on('will-navigate', (e) => e.preventDefault());
+  wc.on('will-attach-webview', (e) => e.preventDefault());
+  wc.setWindowOpenHandler(() => ({ action: 'deny' }));
+  wc.on('will-redirect', (e) => e.preventDefault());
+}
 
 function createMainWindow() {
   mainWindow = new BrowserWindow({
@@ -24,9 +33,16 @@ function createMainWindow() {
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
-      nodeIntegration: false
+      nodeIntegration: false,
+      nodeIntegrationInWorker: false,
+      sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      experimentalFeatures: false,
+      spellcheck: false
     }
   });
+  hardenWindow(mainWindow);
   mainWindow.setMenuBarVisibility(false);
   const query = process.env.ST_FS ? { fs: '1' } : undefined;
   mainWindow.loadFile(path.join(__dirname, 'app', 'index.html'), query ? { query } : undefined);
@@ -68,9 +84,16 @@ function createQuickMenu() {
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
-      nodeIntegration: false
+      nodeIntegration: false,
+      nodeIntegrationInWorker: false,
+      sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      experimentalFeatures: false,
+      spellcheck: false
     }
   });
+  hardenWindow(menuWindow);
   menuWindow.loadFile(path.join(__dirname, 'menu.html'), { query: { v: app.getVersion() } });
   menuWindow.once('ready-to-show', () => menuWindow.show());
 }
@@ -131,6 +154,9 @@ function createTray() {
 function initUpdater() {
   try {
     updater = require('electron-updater').autoUpdater;
+    const FEED = 'https://bassam2001a.github.io/study-timer/updates/';
+    if (!FEED.startsWith('https://')) throw new Error('update feed must be https');
+    updater.setFeedURL({ provider: 'generic', url: FEED });
     updater.autoDownload = true;
     updater.autoInstallOnAppQuit = true;
     updater.on('checking-for-update', () => setUpdate({ status: 'checking', message: 'Checking for updates…' }));
@@ -181,6 +207,15 @@ if (!gotLock) {
   app.on('second-instance', () => openMain());
   app.whenReady().then(async () => {
     try { await session.defaultSession.clearCache(); } catch (e) {}
+    // Only notifications are ever granted; camera, mic, geolocation, USB, etc. are denied.
+    const allow = new Set(['notifications']);
+    session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(allow.has(permission)));
+    session.defaultSession.setPermissionCheckHandler((_wc, permission) => allow.has(permission));
+    // No webview / remote content can open a new webContents with node access.
+    app.on('web-contents-created', (_e, wc) => {
+      wc.on('will-navigate', (e) => e.preventDefault());
+      wc.setWindowOpenHandler(() => ({ action: 'deny' }));
+    });
     createMainWindow();
     createTray();
     createQuickMenu();
@@ -199,4 +234,3 @@ ipcMain.on('show-menu', () => showQuickMenu());
 ipcMain.on('quit-app', () => { app.isQuitting = true; app.quit(); });
 ipcMain.on('check-updates', () => checkForUpdates(true));
 ipcMain.handle('get-update-state', () => updateState);
-ipcMain.on('open-external', (_e, url) => shell.openExternal(url));
