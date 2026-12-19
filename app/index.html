@@ -3,178 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Study Timer</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; ">
 <meta name="theme-color" content="#0b0a09">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="display.css">
 </head>
 <body>
-<div class="banner" id="banner" hidden>
-  <span id="bannerText"></span>
-  <button class="btn primary sm" id="bannerOk">Stop</button>
-</div>
-
-<div class="app" id="app">
-
-  <header class="topbar">
-    <div class="brand">
-      <span class="mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-          <circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path>
-        </svg>
-      </span>
-      <span class="brand-name">Study Timer</span>
-    </div>
-    <div class="top-actions">
-      <button class="btn ghost sm" id="menuBtn" title="Quick menu (bottom right)">Menu</button>
-      <button class="btn ghost sm icon-only" id="fullBtn" title="Full screen" aria-label="Full screen">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M4 9V4h5"></path><path d="M20 15v5h-5"></path><path d="M20 9V4h-5"></path><path d="M4 15v5h5"></path>
-        </svg>
-      </button>
-      <button class="btn ghost sm icon-only" id="miniBtn" title="Mini widget — always on top" aria-label="Mini widget">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="3" y="4" width="18" height="14" rx="2"></rect>
-          <rect x="12" y="12" width="7" height="4" rx="1" fill="currentColor" stroke="none"></rect>
-        </svg>
-      </button>
-    </div>
-  </header>
-
-  <nav class="tabs" role="tablist">
-    <button class="tab is-active" role="tab" data-tab="timer" aria-selected="true">Timer</button>
-    <button class="tab" role="tab" data-tab="stopwatch" aria-selected="false">Stopwatch</button>
-    <button class="tab" role="tab" data-tab="alarm" aria-selected="false">Alarm</button>
-  </nav>
-
-  <main>
-
-    <!-- TIMER -->
-    <section class="panel is-active" id="panel-timer" role="tabpanel">
-      <div class="ring-wrap">
-        <svg class="ring" viewBox="0 0 240 240" aria-hidden="true">
-          <circle class="ring-track" cx="120" cy="120" r="108"></circle>
-          <circle class="ring-fill" id="ringFill" cx="120" cy="120" r="108" stroke-dasharray="678.58" stroke-dashoffset="0"></circle>
-        </svg>
-        <div class="seg-row digits-seg" id="timerDigits" role="timer"></div>
-      </div>
-
-      <div class="presets" id="presets">
-        <button class="chip" data-min="5">5 min</button>
-        <button class="chip" data-min="15">15 min</button>
-        <button class="chip is-active" data-min="25">25 min</button>
-        <button class="chip" data-min="45">45 min</button>
-        <button class="chip" data-min="60">1 hour</button>
-      </div>
-
-      <div class="settime">
-        <div class="unit">
-          <input id="inH" type="number" inputmode="numeric" min="0" max="23" step="1" value="0" aria-label="Hours">
-          <span>hours</span>
-        </div>
-        <span class="settime-colon">:</span>
-        <div class="unit">
-          <input id="inM" type="number" inputmode="numeric" min="0" max="59" step="1" value="25" aria-label="Minutes">
-          <span>minutes</span>
-        </div>
-        <span class="settime-colon">:</span>
-        <div class="unit">
-          <input id="inS" type="number" inputmode="numeric" min="0" max="59" step="1" value="0" aria-label="Seconds">
-          <span>seconds</span>
-        </div>
-        <div class="settime-actions">
-          <button class="btn ghost sm" id="stepDown" aria-label="Minus one minute">−</button>
-          <button class="btn ghost sm" id="stepUp" aria-label="Plus one minute">+</button>
-        </div>
-      </div>
-      <p class="hint">Type any time you want, or tap a preset. − and + move it one minute at a time.</p>
-
-      <div class="controls">
-        <button class="btn primary" id="timerStart">Start</button>
-        <button class="btn ghost" id="timerReset">Reset</button>
-      </div>
-    </section>
-
-    <!-- STOPWATCH -->
-    <section class="panel" id="panel-stopwatch" role="tabpanel" hidden>
-      <div class="big-wrap">
-        <div class="sw-display">
-          <div class="seg-row digits-sw" id="swDigits" role="timer"></div>
-          <div class="seg-row digits-sw cs-seg" id="swCs"></div>
-        </div>
-      </div>
-      <div class="controls">
-        <button class="btn primary" id="swStart">Start</button>
-        <button class="btn ghost" id="swLap" disabled>Lap</button>
-        <button class="btn ghost" id="swReset">Reset</button>
-      </div>
-      <ul class="laps" id="laps"></ul>
-    </section>
-
-    <!-- ALARM -->
-    <section class="panel" id="panel-alarm" role="tabpanel" hidden>
-      <div class="alarm-clock">
-        <div class="seg-row" id="alarmClock"></div>
-        <span class="alarm-clock-label">current time</span>
-      </div>
-
-      <div class="alarm-form">
-        <div class="unit">
-          <input id="alarmH" type="number" inputmode="numeric" min="0" max="23" step="1" value="7" aria-label="Alarm hour">
-          <span>hour</span>
-        </div>
-        <span class="settime-colon">:</span>
-        <div class="unit">
-          <input id="alarmM" type="number" inputmode="numeric" min="0" max="59" step="1" value="0" aria-label="Alarm minute">
-          <span>minute</span>
-        </div>
-        <label class="field grow">
-          <span>Name (optional)</span>
-          <input type="text" id="alarmLabel" placeholder="Study" maxlength="40">
-        </label>
-        <button class="btn primary" id="alarmAdd">Add alarm</button>
-      </div>
-      <div class="quick">
-        <button class="chip" data-quick="5">+5 min</button>
-        <button class="chip" data-quick="10">+10 min</button>
-        <button class="chip" data-quick="30">+30 min</button>
-        <button class="chip" data-quick="60">+1 hour</button>
-      </div>
-      <ul class="alarm-list" id="alarmList"></ul>
-      <p class="empty" id="alarmEmpty">No alarms yet. Type any hour and minute above, then Add alarm.</p>
-    </section>
-
-  </main>
-
-  <footer class="statusbar">
-    <span class="status" id="statusText">Ready</span>
-    <span class="upd" id="updateText"></span>
-    <button class="link-btn" id="notifyBtn">Turn on notifications</button>
-  </footer>
-</div>
-
-<!-- MINI WIDGET (Picture-in-Picture) -->
-<div class="mini" id="miniRoot" hidden>
-  <div class="mini-head">
-    <span class="mini-label" id="miniLabel">Timer</span>
-    <button class="mini-x" id="miniClose" title="Close" aria-label="Close">✕</button>
+  <div class="screen" id="screen">
+    <svg class="ring" id="ring" viewBox="0 0 240 240" aria-hidden="true">
+      <circle class="ring-track" cx="120" cy="120" r="108"></circle>
+      <circle class="ring-fill" id="ringFill" cx="120" cy="120" r="108"
+              stroke-dasharray="678.58" stroke-dashoffset="0"></circle>
+    </svg>
+    <div class="digits" id="digits" role="timer" aria-live="off"></div>
   </div>
-  <div class="seg-row mini-digits" id="miniDigits"></div>
-  <div class="mini-controls">
-    <button class="mini-btn" id="miniToggle" aria-label="Start or pause">
-      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"></path></svg>
-    </button>
-    <button class="mini-btn" id="miniReset" aria-label="Reset">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-        <path d="M3 12a9 9 0 1 0 3-6.7"></path><path d="M3 4v5h5"></path>
-      </svg>
-    </button>
-  </div>
-  <div class="mini-bar"><span id="miniBar"></span></div>
-</div>
-
-<button class="exitfs" id="exitFs" hidden>Exit full screen</button>
-
-<script src="app.js"></script>
+  <button class="exit-fs" id="exitFs" hidden>Exit full screen</button>
+  <script src="display.js"></script>
 </body>
 </html>

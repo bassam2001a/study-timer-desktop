@@ -6,9 +6,11 @@ let menuWindow = null;
 let tray = null;
 let updater = null;
 let updateState = { status: 'idle', version: null, message: '' };
+let lastDisplayState = { mode: 'timer', text: '25:00', progress: 1, paused: true };
 
-const MENU_W = 268;
-const MENU_H = 250;
+const MENU_W = 336;
+const MENU_H = 436;
+let menuHeight = MENU_H;
 
 // Every window: no remote navigation, no pop-ups, no webviews, no new windows.
 function hardenWindow(win) {
@@ -46,6 +48,9 @@ function createMainWindow() {
   mainWindow.setMenuBarVisibility(false);
   const query = process.env.ST_FS ? { fs: '1' } : undefined;
   mainWindow.loadFile(path.join(__dirname, 'app', 'index.html'), query ? { query } : undefined);
+  mainWindow.webContents.on('did-finish-load', () => {
+    if (!mainWindow.isDestroyed()) mainWindow.webContents.send('display-state', lastDisplayState);
+  });
   mainWindow.once('ready-to-show', () => {
     if (process.env.ST_FS) { const b = screen.getPrimaryDisplay().bounds; mainWindow.setBounds(b); }
     mainWindow.show();
@@ -63,7 +68,7 @@ function openMain(mode) {
   mainWindow.show();
   mainWindow.focus();
   if (mode) mainWindow.webContents.send('switch-mode', mode);
-  if (menuWindow && menuWindow.isVisible()) menuWindow.hide();
+  // the control panel stays visible: it is where everything is operated from
 }
 
 function createQuickMenu() {
@@ -74,7 +79,8 @@ function createQuickMenu() {
     x: workArea.x + workArea.width - MENU_W - 16,
     y: workArea.y + workArea.height - MENU_H - 16,
     frame: false,
-    transparent: true,
+    transparent: false,
+    backgroundColor: '#12110f',
     resizable: false,
     movable: true,
     skipTaskbar: true,
@@ -104,9 +110,9 @@ function showQuickMenu() {
   const { workArea } = screen.getPrimaryDisplay();
   menuWindow.setBounds({
     x: workArea.x + workArea.width - MENU_W - 16,
-    y: workArea.y + workArea.height - MENU_H - 16,
+    y: workArea.y + workArea.height - menuHeight - 16,
     width: MENU_W,
-    height: MENU_H
+    height: menuHeight
   });
   menuWindow.show();
   menuWindow.focus();
@@ -130,11 +136,18 @@ function showAbout() {
   }).then((r) => { if (r.response === 0) checkForUpdates(true); });
 }
 
+function setMode(mode) {
+  if (!menuWindow) createQuickMenu();
+  openMain();
+  menuWindow.webContents.send('set-mode', mode);
+  showQuickMenu();
+}
+
 function trayMenuTemplate() {
   return [
-    { label: 'Timer', click: () => openMain('timer') },
-    { label: 'Stopwatch', click: () => openMain('stopwatch') },
-    { label: 'Alarm', click: () => openMain('alarm') },
+    { label: 'Timer', click: () => setMode('timer') },
+    { label: 'Stopwatch', click: () => setMode('stopwatch') },
+    { label: 'Alarm', click: () => setMode('alarm') },
     { type: 'separator' },
     { label: 'Show quick menu', click: () => showQuickMenu() },
     { label: 'Check for updates', click: () => checkForUpdates(true) },
@@ -228,8 +241,28 @@ if (!gotLock) {
 
 /* ---------------- ipc ---------------- */
 ipcMain.on('open-mode', (_e, mode) => openMain(mode));
+ipcMain.on('display-state', (_e, state) => {
+  lastDisplayState = state || lastDisplayState;
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('display-state', lastDisplayState);
+});
+ipcMain.on('request-state', () => {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('display-state', lastDisplayState);
+});
+ipcMain.on('show-main', () => openMain());
 ipcMain.on('set-fullscreen', (_e, on) => { if (mainWindow) mainWindow.setFullScreen(!!on); });
 ipcMain.on('hide-menu', () => { if (menuWindow) menuWindow.hide(); });
+ipcMain.on('resize-menu', (_e, height) => {
+  if (!menuWindow || menuWindow.isDestroyed()) return;
+  const h = Math.max(180, Math.min(700, Math.round(Number(height) || MENU_H)));
+  menuHeight = h;
+  const { workArea } = screen.getPrimaryDisplay();
+  menuWindow.setBounds({
+    x: workArea.x + workArea.width - MENU_W - 16,
+    y: workArea.y + workArea.height - h - 16,
+    width: MENU_W,
+    height: h
+  });
+});
 ipcMain.on('show-menu', () => showQuickMenu());
 ipcMain.on('quit-app', () => { app.isQuitting = true; app.quit(); });
 ipcMain.on('check-updates', () => checkForUpdates(true));
