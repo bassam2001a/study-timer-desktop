@@ -507,6 +507,7 @@
   function toggleFullscreen() {
     const on = !document.body.classList.contains('fs');
     document.body.classList.toggle('fs', on);
+    const ex = $('exitFs'); if (ex) ex.hidden = !on;
     if (on) { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); }
     else if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
     renderAll();
@@ -606,9 +607,13 @@
     // full screen
     const fsBtn = $('fullBtn');
     if (fsBtn) fsBtn.addEventListener('click', toggleFullscreen);
+    const exBtn = $('exitFs');
+    if (exBtn) exBtn.addEventListener('click', () => { if (document.body.classList.contains('fs')) toggleFullscreen(); });
     document.addEventListener('fullscreenchange', () => {
       if (!document.fullscreenElement && document.body.classList.contains('fs')) {
-        document.body.classList.remove('fs'); renderAll();
+        document.body.classList.remove('fs');
+        const ex = $('exitFs'); if (ex) ex.hidden = true;
+        renderAll();
       }
     });
     document.addEventListener('keydown', (e) => {
