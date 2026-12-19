@@ -1,6 +1,6 @@
 {
   "name": "study-timer",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Study Timer \u2014 timer, stopwatch and alarm for the desktop",
   "main": "main.js",
   "author": "Bassam Waleed",
@@ -46,13 +46,14 @@
     "nsis": {
       "oneClick": false,
       "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
+      "allowToChangeInstallationDirectory": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Study Timer",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
-      "artifactName": "Study-Timer-Setup-${version}.${ext}"
+      "artifactName": "Study-Timer-Setup-${version}.${ext}",
+      "deleteAppDataOnUninstall": false
     },
     "publish": [
       {
