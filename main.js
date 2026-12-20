@@ -11,6 +11,8 @@ let lastDisplayState = { mode: 'timer', text: '25:00', progress: 1, paused: true
 const MENU_W = 336;
 const MENU_H = 436;
 let menuHeight = MENU_H;
+let menuWasVisible = false;      // was the panel on screen before going full screen?
+let ignoreMaximizeUntil = 0;     // guards the maximize -> full screen hop from looping
 
 // Every window: no remote navigation, no pop-ups, no webviews, no new windows.
 function hardenWindow(win) {
@@ -51,17 +53,43 @@ function createMainWindow() {
   mainWindow.webContents.on('did-finish-load', () => {
     if (!mainWindow.isDestroyed()) mainWindow.webContents.send('display-state', lastDisplayState);
   });
-  mainWindow.on('enter-full-screen', () => mainWindow.webContents.send('fs-state', true));
-  mainWindow.on('leave-full-screen', () => mainWindow.webContents.send('fs-state', false));
+  mainWindow.on('enter-full-screen', () => {
+    menuWasVisible = !!(menuWindow && !menuWindow.isDestroyed() && menuWindow.isVisible());
+    if (menuWindow && !menuWindow.isDestroyed()) menuWindow.hide();
+    mainWindow.webContents.send('fs-state', true);
+  });
+  mainWindow.on('leave-full-screen', () => {
+    ignoreMaximizeUntil = Date.now() + 1200;
+    mainWindow.webContents.send('fs-state', false);
+    const was = menuWasVisible;
+    menuWasVisible = false;
+    if (was) setTimeout(() => { if (mainWindow && !mainWindow.isFullScreen()) showQuickMenu(); }, 140);
+  });
+  // pressing the window's maximize button is a single step to full screen
+  mainWindow.on('maximize', () => {
+    if (Date.now() < ignoreMaximizeUntil) return;
+    if (!mainWindow.isFullScreen()) mainWindow.setFullScreen(true);
+  });
   mainWindow.once('ready-to-show', () => {
     if (process.env.ST_FS) { const b = screen.getPrimaryDisplay().bounds; mainWindow.setBounds(b); }
     mainWindow.show();
   });
   mainWindow.on('closed', () => { mainWindow = null; });
-  // keep the app alive in the tray instead of quitting
-  mainWindow.on('close', (e) => {
-    if (!app.isQuitting) { e.preventDefault(); mainWindow.hide(); }
+  // the X closes the app for good: panel, timer and tray icon go with it
+  mainWindow.on('close', () => {
+    app.isQuitting = true;
+    if (menuWindow && !menuWindow.isDestroyed()) menuWindow.destroy();
+    app.quit();
   });
+}
+
+function enterFullscreen() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const go = () => {
+    if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isFullScreen()) mainWindow.setFullScreen(true);
+  };
+  if (mainWindow.webContents.isLoading()) mainWindow.webContents.once('did-finish-load', go);
+  else go();
 }
 
 function openMain(mode) {
@@ -70,7 +98,8 @@ function openMain(mode) {
   mainWindow.show();
   mainWindow.focus();
   if (mode) mainWindow.webContents.send('switch-mode', mode);
-  // the control panel stays visible: it is where everything is operated from
+  // one click: straight to a full screen display (the panel steps aside while it is up)
+  enterFullscreen();
 }
 
 function createQuickMenu() {
@@ -220,7 +249,7 @@ const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
 } else {
-  app.on('second-instance', () => openMain());
+  app.on('second-instance', () => showQuickMenu());
   app.whenReady().then(async () => {
     try { await session.defaultSession.clearCache(); } catch (e) {}
     // Only notifications are ever granted; camera, mic, geolocation, USB, etc. are denied.
@@ -239,7 +268,10 @@ if (!gotLock) {
     setTimeout(() => { showQuickMenu(); checkForUpdates(false); }, 1200);
   });
   app.on('window-all-closed', (e) => { /* stay in tray */ });
-  app.on('before-quit', () => { app.isQuitting = true; });
+  app.on('before-quit', () => {
+    app.isQuitting = true;
+    if (tray) { try { tray.destroy(); } catch (e) {} tray = null; }
+  });
 }
 
 /* ---------------- ipc ---------------- */

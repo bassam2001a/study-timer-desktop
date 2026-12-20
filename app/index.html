@@ -5,16 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Study Timer</title>
-<meta name="theme-color" content="#0b0a09">
+<meta name="theme-color" content="#08090a">
 <link rel="stylesheet" href="display.css">
 </head>
 <body>
+  <svg class="svgdefs" aria-hidden="true" width="0" height="0" focusable="false">
+    <defs>
+      <linearGradient id="silver" x1="0" y1="0" x2="0" y2="110" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#ffffff"/>
+        <stop offset=".10" stop-color="#f0f5f9"/>
+        <stop offset=".33" stop-color="#c6cfd8"/>
+        <stop offset=".50" stop-color="#98a3ad"/>
+        <stop offset=".63" stop-color="#d8e0e7"/>
+        <stop offset=".86" stop-color="#aab4bd"/>
+        <stop offset="1" stop-color="#79828c"/>
+      </linearGradient>
+    </defs>
+  </svg>
   <div class="screen" id="screen">
-    <svg class="ring" id="ring" viewBox="0 0 240 240" aria-hidden="true">
-      <circle class="ring-track" cx="120" cy="120" r="108"></circle>
-      <circle class="ring-fill" id="ringFill" cx="120" cy="120" r="108"
-              stroke-dasharray="678.58" stroke-dashoffset="0"></circle>
-    </svg>
     <div class="digits" id="digits" role="timer" aria-live="off"></div>
   </div>
   <button class="exit-fs" id="exitFs" hidden>Exit full screen</button>
