@@ -51,18 +51,16 @@
   // the preload bridge; a plain browser preview simply has no bridge
   const D = window.desktop || { setFullscreen() {}, onState() {}, onFsState() {}, requestState() {} };
 
-  /* the number alone, as big as the window allows */
-  const EM = { digit: 60 / 110, colon: 0.36, dot: 0.2 };
+  /* the number alone, fitted to the window with a clear margin on every side */
   function fit() {
     if (!digits || !screenEl) return;
-    const text = digits.dataset.text || '00:00';
-    let em = 0;
-    for (const c of text) em += c === ':' ? EM.colon : c === '.' ? EM.dot : EM.digit;
-    if (!em) return;
-    const availW = Math.max(60, screenEl.clientWidth * 0.94);
-    const availH = Math.max(60, screenEl.clientHeight * 0.8);
-    const size = Math.max(20, Math.min(availW / em, availH));
-    digits.style.fontSize = (Math.round(size * 10) / 10) + 'px';
+    digits.style.fontSize = '100px';
+    const w = digits.scrollWidth || 1, h = digits.scrollHeight || 1;
+    const availW = Math.max(80, screenEl.clientWidth * 0.88);
+    const availH = Math.max(80, screenEl.clientHeight * 0.74);
+    const scale = Math.min(availW / w, availH / h);
+    if (!isFinite(scale) || scale <= 0) return;
+    digits.style.fontSize = Math.max(18, Math.round(100 * scale * 10) / 10) + 'px';
   }
 
   function render(s) {
