@@ -11,7 +11,6 @@ let lastDisplayState = { mode: 'timer', text: '25:00', progress: 1, paused: true
 const MENU_W = 336;
 const MENU_H = 436;
 let menuHeight = MENU_H;
-let menuWasVisible = false;      // was the panel on screen before going full screen?
 let ignoreMaximizeUntil = 0;     // guards the maximize -> full screen hop from looping
 
 // Every window: no remote navigation, no pop-ups, no webviews, no new windows.
@@ -54,16 +53,18 @@ function createMainWindow() {
     if (!mainWindow.isDestroyed()) mainWindow.webContents.send('display-state', lastDisplayState);
   });
   mainWindow.on('enter-full-screen', () => {
-    menuWasVisible = !!(menuWindow && !menuWindow.isDestroyed() && menuWindow.isVisible());
     if (menuWindow && !menuWindow.isDestroyed()) menuWindow.hide();
     mainWindow.webContents.send('fs-state', true);
   });
   mainWindow.on('leave-full-screen', () => {
     ignoreMaximizeUntil = Date.now() + 1200;
     mainWindow.webContents.send('fs-state', false);
-    const was = menuWasVisible;
-    menuWasVisible = false;
-    if (was) setTimeout(() => { if (mainWindow && !mainWindow.isFullScreen()) showQuickMenu(); }, 140);
+  });
+  // minimizing the big screen brings the small widget back; the app keeps its taskbar button
+  mainWindow.on('minimize', () => {
+    if (mainWindow.isDestroyed()) return;
+    mainWindow.hide();
+    showQuickMenu();
   });
   // pressing the window's maximize button is a single step to full screen
   mainWindow.on('maximize', () => {
@@ -94,12 +95,19 @@ function enterFullscreen() {
 
 function openMain(mode) {
   if (!mainWindow) createMainWindow();
+  if (menuWindow && !menuWindow.isDestroyed() && menuWindow.isVisible()) menuWindow.hide();
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.show();
   mainWindow.focus();
   if (mode) mainWindow.webContents.send('switch-mode', mode);
-  // one click: straight to a full screen display (the panel steps aside while it is up)
+  // one click: straight to a full screen display (the small widget steps aside while it is up)
   enterFullscreen();
+}
+
+// the small widget is the minimized state of the program
+function enterMini() {
+  if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()) mainWindow.hide();
+  showQuickMenu();
 }
 
 function createQuickMenu() {
@@ -114,7 +122,7 @@ function createQuickMenu() {
     backgroundColor: '#12110f',
     resizable: false,
     movable: true,
-    skipTaskbar: true,
+    skipTaskbar: false,
     alwaysOnTop: true,
     show: false,
     hasShadow: true,
@@ -134,11 +142,14 @@ function createQuickMenu() {
   hardenWindow(menuWindow);
   menuWindow.loadFile(path.join(__dirname, 'menu.html'), { query: { v: app.getVersion() } });
   menuWindow.once('ready-to-show', () => menuWindow.show());
+  menuWindow.on('closed', () => { menuWindow = null; });
+  // closing the widget from the taskbar closes the program, same as the X on the display window
+  menuWindow.on('close', () => { app.isQuitting = true; app.quit(); });
 }
 
 function showQuickMenu() {
-  if (mainWindow && mainWindow.isFullScreen()) return;
-  if (!menuWindow) createQuickMenu();
+  if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isFullScreen()) return;
+  if (!menuWindow || menuWindow.isDestroyed()) createQuickMenu();
   const { workArea } = screen.getPrimaryDisplay();
   menuWindow.setBounds({
     x: workArea.x + workArea.width - MENU_W - 16,
@@ -169,6 +180,10 @@ function showAbout() {
 }
 
 function setMode(mode) {
+  if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()) {
+    mainWindow.webContents.send('switch-mode', mode);
+    return;
+  }
   if (!menuWindow) createQuickMenu();
   showQuickMenu();
   menuWindow.webContents.send('set-mode', mode);
@@ -180,7 +195,7 @@ function trayMenuTemplate() {
     { label: 'Stopwatch', click: () => setMode('stopwatch') },
     { label: 'Alarm', click: () => setMode('alarm') },
     { type: 'separator' },
-    { label: 'Show control panel', click: () => showQuickMenu() },
+    { label: 'Show the small timer', click: () => enterMini() },
     { label: 'Show display window', click: () => openMain() },
     { label: 'Check for updates', click: () => checkForUpdates(true) },
     { label: 'About Study Timer ' + app.getVersion(), click: () => showAbout() },
@@ -249,7 +264,12 @@ const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
 } else {
-  app.on('second-instance', () => showQuickMenu());
+  app.on('second-instance', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) { showQuickMenu(); return; }
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+  });
   app.whenReady().then(async () => {
     try { await session.defaultSession.clearCache(); } catch (e) {}
     // Only notifications are ever granted; camera, mic, geolocation, USB, etc. are denied.
@@ -291,7 +311,7 @@ ipcMain.on('show-fullscreen', () => {
   else mainWindow.setFullScreen(true);
 });
 ipcMain.on('set-fullscreen', (_e, on) => { if (mainWindow) mainWindow.setFullScreen(!!on); });
-ipcMain.on('hide-menu', () => { if (menuWindow) menuWindow.hide(); });
+ipcMain.on('hide-menu', () => { if (menuWindow && !menuWindow.isDestroyed()) menuWindow.minimize(); });
 ipcMain.on('resize-menu', (_e, height) => {
   if (!menuWindow || menuWindow.isDestroyed()) return;
   const h = Math.max(180, Math.min(700, Math.round(Number(height) || MENU_H)));

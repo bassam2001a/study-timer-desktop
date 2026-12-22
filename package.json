@@ -1,6 +1,6 @@
 {
   "name": "study-timer",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "Study Timer \u2014 timer, stopwatch and alarm for the desktop",
   "main": "main.js",
   "author": "Bassam Waleed",
